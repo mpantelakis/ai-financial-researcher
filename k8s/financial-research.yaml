@@ -1,0 +1,90 @@
+
+# 1. Namespace
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: financial-research
+
+---
+# 2. Persistent storage for reports
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: financial-research-reports
+  namespace: financial-research
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# 3. Application Deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: financial-researcher
+  namespace: financial-research
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: financial-researcher
+  template:
+    metadata:
+      labels:
+        app: financial-researcher
+    spec:
+      containers:
+        - name: financial-researcher
+          image: financial-researcher:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: financial-research-secrets
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          volumeMounts:
+            - name: reports-storage
+              mountPath: /app/reports
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: reports-storage
+          persistentVolumeClaim:
+            claimName: financial-research-reports
+
+---
+# 4. Internal application Service
+apiVersion: v1
+kind: Service
+metadata:
+  name: financial-researcher
+  namespace: financial-research
+spec:
+  type: ClusterIP
+  selector:
+    app: financial-researcher
+  ports:
+    - name: http
+      port: 8000
+      targetPort: 8000
+      protocol: TCP
