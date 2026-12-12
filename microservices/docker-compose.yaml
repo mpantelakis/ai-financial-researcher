@@ -1,0 +1,89 @@
+name: financial-researcher
+
+services:
+  orchestrator:
+    build: 
+      context: ..
+      dockerfile: microservices/orchestrator/Dockerfile
+    image: orchestrator:latest
+    container_name: orchestrator
+    restart: always
+    ports:
+      - "8000:8000"
+    environment:
+      - RESEARCHER_URL=http://researcher:8000
+      - ANALYST_URL=http://analyst:8000
+      - AUDITOR_URL=http://auditor:8000
+    env_file:
+      - ../.env
+    depends_on:
+      researcher:
+        condition: service_healthy
+      analyst:
+        condition: service_healthy
+      auditor:
+        condition: service_healthy
+  researcher:
+    build: 
+      context: ..
+      dockerfile: microservices/researcher/Dockerfile
+    image: researcher:latest
+    container_name: researcher
+    restart: always
+    env_file:
+      - ../.env
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  analyst:
+    build: 
+      context: ..
+      dockerfile: microservices/analyst/Dockerfile
+    image: analyst:latest
+    container_name: analyst
+    restart: always
+    env_file:
+      - ../.env
+    volumes:
+      - ${REPORTS_HOST_DIR:-../reports}:/app/reports
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  auditor:
+    build: 
+      context: ..
+      dockerfile: microservices/auditor/Dockerfile
+    image: auditor:latest
+    container_name: auditor
+    restart: always
+    env_file:
+      - ../.env
+    volumes:
+      - ${REPORTS_HOST_DIR:-../reports}:/app/reports
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+networks:
+  default:
+    name: financial_researcher_network

@@ -1,0 +1,5 @@
+fastapi
+uvicorn[standard]
+httpx
+langgraph==1.2.24
+pydantic==2.14.4
